@@ -8,6 +8,8 @@ import About from './pages/About';
 import Results from './pages/Results';
 import FullReport from './pages/FullReport';
 
+
+
 function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);

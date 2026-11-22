@@ -11,7 +11,6 @@ router.post('/pf-chat', async (req, res) => {
       return res.status(422).json({ output: 'Message is required.' });
     }
 
-    // .env yahan read karna zaroori hai - route call hote waqt (module load ke waqt nahi)
     const N8N_WEBHOOK_URL = process.env.N8N_WEBHOOK_URL;
 
     const response = await axios.post(

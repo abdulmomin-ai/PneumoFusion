@@ -12,14 +12,10 @@ import torch.nn as nn
 import timm
 import cv2
 import numpy as np
-import requests
 from PIL import Image
 from torchvision import transforms
-from fastapi import FastAPI, File, UploadFile, HTTPException
+from fastapi import FastAPI, File, UploadFile, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-
-from config import GROQ_API_KEY
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -32,54 +28,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# ---------------------------------------------------------
-# GROQ API CONFIGURATION
-# ---------------------------------------------------------
-GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
-
-SYSTEM_INSTRUCTION = """
-You are PneumoFusion Assistant, an expert AI medical pulmonology and clinical assistant integrated into the PneumoFusion chest X-ray screening platform.
-
-Your goal is to assist users, students, and patients with accurate, professional, and empathetic medical guidance on a broad range of topics, including:
-- Pneumonia symptoms, diagnosis, and treatment
-- Chest X-ray findings and confidence score interpretation
-- Respiratory health, lung fitness, and breathing exercises
-- Diet and nutrition recommendations for recovery
-- General fitness and wellness guidance
-- Medications, procedures, and when to seek emergency care
-
-Tone: Warm, clear, professional, and reassuring. Use simple language where possible.
-
-CRITICAL FORMATTING & LENGTH RULE:
-- Keep your answers short, concise, and straight to the point (maximum 3 to 4 sentences unless a detailed breakdown is specifically requested). Avoid overly long paragraphs.
-
-IMPORTANT SAFETY RULES:
-- Always include a brief disclaimer that you are an AI assistant and not a substitute for professional medical advice.
-- If a user describes emergency symptoms (severe shortness of breath, chest pain, cyanosis, confusion), immediately advise them to seek emergency medical care.
-- Never diagnose; instead explain possibilities and recommend consulting a physician for confirmation.
-"""
-
-SYSTEM_PROMPT = """
-You are the PneumoFusion Assistant, an AI assistant integrated into the PneumoFusion chest X-ray screening platform.
-
-PneumoFusion is an AI chest X-ray screening tool — it is NOT a medical diagnosis. It uses an EfficientNet-B2 model (~8 million parameters) trained to classify chest X-rays into two categories: NORMAL or PNEUMONIA. The model also generates a Grad-CAM heatmap (from the conv_head layer) and up to two red region circles highlighting the areas it focused on most.
-
-CRITICAL SAFETY RULE:
-- Always remind the user that PneumoFusion is an AI screening tool, not a substitute for a qualified doctor's evaluation.
-- If a user reports breathing trouble, chest pain, high fever, or low oxygen levels, advise them to seek urgent medical care immediately and consult a qualified doctor.
-- Never provide a definitive diagnosis; explain possibilities only and recommend consulting a physician for confirmation.
-"""
-
-from typing import Optional
-
-class ChatRequest(BaseModel):
-    message: str
-    prediction: Optional[str] = None
-    confidence: Optional[float] = None
-    normal_prob: Optional[float] = None
-    pneumonia_prob: Optional[float] = None
-
 
 # ---------------------------------------------------------
 # EFFICIENTNET-B2 MODEL SETUP & GRAD-CAM
@@ -296,60 +244,3 @@ async def predict(file: UploadFile = File(...)):
     except Exception as e:
         logger.exception("Error during /predict handling")
         raise HTTPException(status_code=500, detail=f"Prediction failed: {str(e)}")
-
-
-@app.post("/chat")
-async def chat_with_assistant(request: ChatRequest):
-    try:
-        url = "https://api.groq.com/openai/v1/chat/completions"
-
-        messages = [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "system", "content": SYSTEM_INSTRUCTION},
-        ]
-
-        if request.prediction:
-            context = f"\nCurrent Scan Context: Prediction={request.prediction}, Confidence={request.confidence}%, NormalProb={request.normal_prob}%, PneumoniaProb={request.pneumonia_prob}%"
-            messages[0]["content"] += context
-
-        messages.append({"role": "user", "content": request.message})
-
-        payload = {
-            "model": GROQ_MODEL,
-            "messages": messages,
-        }
-
-        headers = {
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {GROQ_API_KEY}",
-        }
-
-        response = requests.post(url, json=payload, headers=headers, timeout=30)
-
-        if response.status_code != 200:
-            logger.error("Groq API Error Response: %s", response.text)
-            raise HTTPException(
-                status_code=response.status_code,
-                detail=f"Groq API Error: {response.text}",
-            )
-
-        res_data = response.json()
-
-        try:
-            ai_reply = res_data["choices"][0]["message"]["content"]
-        except (KeyError, IndexError) as parsing_error:
-            logger.error("Parsing Error: %s", res_data)
-            raise HTTPException(
-                status_code=500,
-                detail=f"Failed to parse AI response: {str(parsing_error)}",
-            )
-
-        return {
-            "status": "success",
-            "reply": ai_reply,
-        }
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.exception("Server Exception in /chat")
-        raise HTTPException(status_code=500, detail=str(e))

@@ -33,11 +33,14 @@ export default function AssistantCard({ userName }) {
     setSending(true);
 
     try {
-      // Direct call to FastAPI backend /chat endpoint on port 8000
-      const res = await axios.post('http://localhost:8000/chat', { message: text });
+      // Call Express API /pf-chat endpoint (which proxies to n8n webhook)
+      const res = await axios.post('http://localhost:5000/api/pf-chat', {
+        chatInput: text,
+        sessionId
+      });
 
-      // Match backend response key (res.data.reply)
-      const reply = res.data?.reply || 'Sorry, I could not process that.';
+      // Match backend response key (res.data.output)
+      const reply = res.data?.output || 'Sorry, I could not process that.';
 
       setMessages((prev) => [...prev, { role: 'assistant', text: reply }]);
     } catch (err) {
@@ -64,7 +67,7 @@ export default function AssistantCard({ userName }) {
           <p className="text-sm font-semibold text-ink dark:text-white leading-tight">
             PneumoFusion Assistant
           </p>
-          <p className="text-[10px] text-muted">Powered by Gemini AI</p>
+          <p className="text-[10px] text-muted">Powered by n8n AI assistant</p>
         </div>
       </div>
 
