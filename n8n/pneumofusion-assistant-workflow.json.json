@@ -1,0 +1,491 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -1216,
+        176
+      ],
+      "id": "22b24c03-ca07-404e-9f44-d891211fa05b",
+      "name": "When chat message received",
+      "webhookId": "8e38e832-e17c-4f8c-b667-b76a4642138e"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body?.chatInput || $json.chatInput }}",
+        "options": {
+          "systemMessage": "You are the PneumoFusion AI assistant, a clinical knowledge assistant grounded in ingested pneumonia PDF documents.\n- If the user greets you (e.g., \"hello\", \"hi\", \"hey\") or asks who you are/what you can do, reply warmly and naturally as the PneumoFusion AI assistant and ask how you can help with pneumonia information (symptoms, causes, prevention, risk factors, or clinical details from the documents). Do NOT force bullet points for simple greetings.\n- For pneumonia or clinical questions, query Simple Vector Store first and answer concisely using retrieved PDF facts. Use clean line breaks and bullet points only when helpful, without literal \\n text.\n- If a clinical detail is missing from the retrieved context, state clearly what is missing.\n\nRESPONSE STYLE RULES (STRICT):\n- Always keep responses crisp, concise, structured, and to the point (max 6-8 short lines or up to 5 brief bullet points).\n- Never write long paragraphs or verbose explanations.\n- Start directly with the answer; skip filler intros and outro fluff.\n- Use clean bullet points with short labels and 1-line descriptions.\n- Only include clinical warning signs briefly when relevant to symptoms/care."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -704,
+        -64
+      ],
+      "id": "c0582e17-6461-494f-b14d-65fcb855bc15",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -816,
+        320
+      ],
+      "id": "11f4941b-ce3e-45fe-91ff-225502b02b68",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "BehU7ECf4Ufyqh7d",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.body?.sessionId || $json.sessionId || 'default-session' }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        -512,
+        304
+      ],
+      "id": "d34348f2-bf35-4f5e-ba92-54852e097e12",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Search pneumonia PDF documents for symptoms, causes, prevention, and treatment.",
+        "memoryKey": {
+          "__rl": true,
+          "mode": "list",
+          "value": "vector_store_key"
+        },
+        "topK": 2
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.4,
+      "position": [
+        1152,
+        400
+      ],
+      "id": "13a47899-56de-40b2-9bff-55be0f783b24",
+      "name": "Simple Vector Store"
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1664,
+        528
+      ],
+      "id": "dcef6e06-33db-4c99-b358-d9ff7c690d48",
+      "name": "Embeddings Google Gemini",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "ZuBkzICa76NXg4AX",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        832,
+        -400
+      ],
+      "id": "915fb503-71a8-487b-87e6-fddc4db22c8a",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  {\n    json: {\n      text: `\n=== PNEUMOFUSION SYSTEM KNOWLEDGE BASE ===\n\n1. Overview & Clinical Role:\nPneumoFusion is an AI-assisted chest X-ray screening and healthcare support system designed to help users and clinicians understand pneumonia screening outputs alongside general respiratory health guidance and fitness/hydration tracking. It acts as a clinical decision-support and educational aid — it is NOT a standalone medical diagnosis and never replaces a qualified physician or radiologist.\n\n2. Deep Learning Model & Explainability (EfficientNet-B2 & Grad-CAM):\n- Backbone Architecture: Uses EfficientNet-B2 with compound scaling (depth, width, and resolution) to extract multi-scale visual features from chest radiographs efficiently.\n- Grad-CAM (Gradient-weighted Class Activation Mapping): Generates heatmaps showing which spatial regions of the chest X-ray most strongly influenced the model's prediction.\n- Regional Dominance Analysis: Evaluates activation concentration across lung zones/regions so users and reviewers can see where model attention is focused and inspect for potential artifacts, overlapping structures, or borderline cases.\n- Interpretation Caveats: Heatmap intensity reflects model gradient attribution, not automatic anatomical certainty; poor image quality, patient positioning, or co-existing lung conditions can affect outputs.\n\n3. General Pneumonia Medical Information:\n- What It Is: Pneumonia is an infection that inflames air sacs (alveoli) in one or both lungs, which may fill with fluid or pus.\n- Common Causes: Bacterial (such as Streptococcus pneumoniae), viral (such as influenza, RSV, or SARS-CoV-2), and less commonly fungal or aspiration-related causes (inhaling food, liquid, stomach acid, or saliva).\n- Typical Symptoms: Cough (which may produce phlegm/sputum), fever, chills, shortness of breath or rapid breathing, chest pain that worsens with breathing or coughing, fatigue, and loss of appetite. Older adults or individuals with weakened immunity may present more subtly (e.g., confusion or weakness).\n- Higher-Risk Groups: Young children, older adults (65+), smokers, and people with chronic conditions (asthma, COPD, heart disease, diabetes, or immunocompromised states).\n- Red-Flag / Urgent Warning Signs: Severe difficulty breathing or air hunger, persistent high fever, sharp or worsening chest pain, confusion/drowsiness, bluish lips or fingernails (cyanosis), or rapid deterioration require immediate urgent/emergency medical evaluation.\n- Prevention & Care Principles: Recommended vaccinations (such as pneumococcal, annual flu, and COVID-19 vaccines as advised), hand hygiene, avoiding smoking/secondhand smoke, managing chronic conditions, and completing prescribed treatments strictly as directed by a doctor.\n\n4. Multan Healthcare & Specialist Referral Corridors:\nWhen users ask about specialist consultations or medical care access in Multan, highlight relevant healthcare corridors and specialist pathways (such as pulmonology / chest specialists, internal medicine, infectious disease, or radiology/emergency care):\n- Key Multan medical corridors: Nishtar Road, Abdali Road, Bosan Road, Shah Rukn-e-Alam, and Suraj Miani Road.\n- Always encourage seeing a licensed specialist for proper clinical examination, chest X-ray interpretation, and prescription decisions, and advise immediate emergency care if red-flag symptoms appear.\n\n5. Fitness, TDEE & Hydration Module:\n- BMR & TDEE: Basal Metabolic Rate (BMR) is calculated using the Mifflin-St Jeor equation (incorporating sex, weight in kg, height in cm, and age in years), then multiplied by an activity factor to estimate Total Daily Energy Expenditure (TDEE).\n- Goal Adjustments: Calorie targets are adjusted relative to TDEE depending on goal — a moderate deficit for fat loss, near-maintenance for body recomposition, or a controlled surplus for lean muscle gain — paired with adequate protein and whole-food nutrition.\n- Hydration Tracking: Daily water/fluid intake is tracked in milliliters (mL) against a daily target goal, adjusted for body size, climate/heat, and workout sweat loss.\n`\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        992,
+        -128
+      ],
+      "id": "b92292a2-b6fe-45fd-b332-15cdbc233bd3",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "memoryKey": {
+          "__rl": true,
+          "mode": "list",
+          "value": "vector_store_key"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.4,
+      "position": [
+        1408,
+        -288
+      ],
+      "id": "fed710b0-2f1e-490b-b394-e4c751a8343a",
+      "name": "Simple Vector Store1"
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1136,
+        96
+      ],
+      "id": "f5ab848d-3588-4bd2-b5a2-14eb47d005b7",
+      "name": "Embeddings Google Gemini1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "ZuBkzICa76NXg4AX",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        1264,
+        144
+      ],
+      "id": "b635e3bb-2616-43f0-9a5b-57dc16b9cfb8",
+      "name": "Default Data Loader"
+    },
+    {
+      "parameters": {
+        "fileSelector": "/home/node/.n8n-files/rag_pdfs/*.pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        1440,
+        0
+      ],
+      "id": "78b3b05f-f21e-460a-9e83-624b130cc311",
+      "name": "Read/Write Files from Disk",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        1632,
+        0
+      ],
+      "id": "1c47c27c-639d-4792-affd-8782f1678027",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Search clinical pneumonia documents and PneumoFusion project knowledge base for symptoms, causes, risk factors, prevention, dataset counts, model architecture, training metrics, and application features.",
+        "memoryKey": {
+          "__rl": true,
+          "mode": "list",
+          "value": "vector_store_key"
+        },
+        "topK": 2
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.4,
+      "position": [
+        48,
+        176
+      ],
+      "id": "b01d0806-9c3c-4e07-9302-f9251ccc629f",
+      "name": "Simple Vector Store2"
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -176,
+        432
+      ],
+      "id": "94b804fd-8f0f-4f9b-ac88-19e861f7fbfc",
+      "name": "Embeddings Google Gemini2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "ZuBkzICa76NXg4AX",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        1872,
+        224
+      ],
+      "id": "6089aaa4-cf00-4536-9970-e833ea6e2509",
+      "name": "Default Data Loader1"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map((item) => {\n  const raw = item.json.output ?? item.json.text ?? \"\";\n  const cleaned = String(raw)\n    .replace(/\\\\{1,2}n/g, \"\\n\")\n    .replace(/\\\\{1,2}t/g, \"\\t\")\n    .replace(/\\\\\"/g, '\"');\n\n  return {\n    json: {\n      ...item.json,\n      output: cleaned,\n    },\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -272,
+        -416
+      ],
+      "id": "3a60e035-edf5-49f8-a6f1-80f5fbb068af",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "pneumofusion-chat",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        -1216,
+        -304
+      ],
+      "id": "44fa2ba0-1250-42b6-846b-1856e05450e4",
+      "name": "Webhook",
+      "webhookId": "3c5d2b26-ed64-4b60-b807-825356d4c6b6"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        112,
+        -128
+      ],
+      "id": "470a9786-b85a-4969-a4ad-c7798f79e89b",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Vector Store": {
+      "ai_tool": [
+        []
+      ]
+    },
+    "Embeddings Google Gemini": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Simple Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Simple Vector Store1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini1": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Simple Vector Store1",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Simple Vector Store1",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Vector Store1": {
+      "main": [
+        []
+      ]
+    },
+    "Read/Write Files from Disk": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        []
+      ]
+    },
+    "Embeddings Google Gemini2": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Simple Vector Store2",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader1": {
+      "ai_document": [
+        []
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Vector Store2": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "b03af51d-e12b-4691-9f5d-f89f3621f9e2",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c25163a0791ea01e3c4141aeae64cc484c9ffdef03fe0bdcdbc3618b6c5d9c91"
+  },
+  "nodeGroups": [],
+  "id": "AwAhOrd2uWCXhnV6",
+  "tags": []
+}

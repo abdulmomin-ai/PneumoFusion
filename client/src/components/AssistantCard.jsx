@@ -6,6 +6,12 @@ function generateSessionId() {
   return `pf_${Date.now()}_${Math.random().toString(36).slice(2)}`;
 }
 
+// Clean raw markdown asterisks from assistant replies for crisp UI rendering
+function formatAssistantText(text) {
+  if (typeof text !== 'string') return '';
+  return text.replace(/\*\*/g, '').trim();
+}
+
 // Send icon
 const SendIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
@@ -80,20 +86,27 @@ export default function AssistantCard({ userName }) {
         </div>
       ) : (
         <div ref={scrollRef} className="h-[380px] max-h-[380px] overflow-y-auto flex flex-col gap-3 pr-1 mb-2">
-          {messages.map((msg, i) => (
-            <div
-              key={i}
-              className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
-                msg.role === 'user'
-                  ? 'self-end bg-primary text-white rounded-br-md'
-                  : msg.error
-                  ? 'self-start bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 rounded-bl-md'
-                  : 'self-start bg-black/[0.04] dark:bg-white/5 text-ink dark:text-white rounded-bl-md'
-              }`}
-            >
-              {msg.text}
-            </div>
-          ))}
+          {messages.map((msg, i) => {
+            const isAssistantClean = msg.role === 'assistant' && !msg.error;
+            const displayText = isAssistantClean ? formatAssistantText(msg.text) : msg.text;
+
+            return (
+              <div
+                key={i}
+                className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                  isAssistantClean ? 'whitespace-pre-line' : ''
+                } ${
+                  msg.role === 'user'
+                    ? 'self-end bg-primary text-white rounded-br-md'
+                    : msg.error
+                    ? 'self-start bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 rounded-bl-md'
+                    : 'self-start bg-black/[0.04] dark:bg-white/5 text-ink dark:text-white rounded-bl-md'
+                }`}
+              >
+                {displayText}
+              </div>
+            );
+          })}
           {sending && (
             <div className="self-start bg-black/[0.04] dark:bg-white/5 rounded-2xl rounded-bl-md px-4 py-3 flex gap-1">
               <span className="h-1.5 w-1.5 rounded-full bg-primary/60 animate-bounce [animation-delay:-0.3s]" />
