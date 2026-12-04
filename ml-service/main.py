@@ -29,7 +29,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ---------------------------------------------------------
+
 # EFFICIENTNET-B2 MODEL SETUP & GRAD-CAM
 # ---------------------------------------------------------
 device = torch.device("cpu")

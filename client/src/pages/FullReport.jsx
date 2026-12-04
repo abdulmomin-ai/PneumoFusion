@@ -1,3 +1,4 @@
+
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
@@ -984,6 +985,17 @@ function InnerFullReport({ user, onLogout, dark, setDark }) {
                 </div>
               )}
             </div>
+          </div>
+
+          {/* Grad-CAM Explanation Note */}
+          <div className="relative z-[2] glass-card tint-pink rounded-2xl px-5 py-3 mb-6">
+            <p className="text-xs text-muted font-medium leading-relaxed">
+              <strong className="text-ink dark:text-white">Note:</strong>{' '}
+              Highlighted regions indicate areas that influenced the AI model's{' '}
+              <strong className="text-ink dark:text-white">{result.prediction}</strong>{' '}
+              prediction. They do not necessarily represent pneumonia or medically
+              confirmed abnormalities.
+            </p>
           </div>
 
           {/* 4a. Regional Focus Analysis: Left vs right pixel energy on Grad-CAM heatmap */}
